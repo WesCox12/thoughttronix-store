@@ -1,6 +1,6 @@
 # Plan: The ThoughtTronix Store — Account Security Center
 
-> Source PRD: `prd/account-security-center.md`. The PRD owns the requirements; this plan owns the sequence. Where a phase says "per the PRD," the PRD's wording wins — do not improvise alternatives. Read `docs/testing.md` before writing tests. The suite is green and Ruff is clean at every phase boundary.
+> Source PRD: `prd/account-security.md`. The PRD owns the requirements; this plan owns the sequence. Where a phase says "per the PRD," the PRD's wording wins — do not improvise alternatives. Read `docs/testing.md` before writing tests. The suite is green and Ruff is clean at every phase boundary.
 
 ## Architectural decisions
 
@@ -243,3 +243,4 @@ No new features. Update `CLAUDE.md` (Security Center, service module, new models
 - [ ] Docs describe the new models, URLs, settings, and where the security workflows live.
 - [ ] `seed` runs twice without error; full suite green; Ruff clean.
 - [ ] *Manual:* every story from 1 to 40 is exercised once in the browser.
+
