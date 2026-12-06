@@ -6,11 +6,20 @@ from .models import Address, User
 
 @admin.register(User)
 class UserAdmin(DjangoUserAdmin):
+    """Staff account recovery happens here: fix a customer's email or mark
+    it verified. The model's constraints turn a clash with another
+    account's verified address into a form error."""
+
     fieldsets = (
         *DjangoUserAdmin.fieldsets,
+        (
+            "Email verification",
+            {"fields": ("email_verified", "pending_email", "email_claim_cleared")},
+        ),
         ("ThoughtTronix", {"fields": ("job_title",)}),
     )
-    list_display = ("username", "email", "job_title", "is_staff")
+    list_display = ("username", "email", "email_verified", "job_title", "is_staff")
+    list_filter = (*DjangoUserAdmin.list_filter, "email_verified")
 
 
 @admin.register(Address)

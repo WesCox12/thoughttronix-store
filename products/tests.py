@@ -321,6 +321,15 @@ def test_seed_builds_the_demo_world(db, media_root):
     assert statuses == set(Order.Status.values)
 
 
+def test_seed_gives_every_account_a_verified_email(db, media_root):
+    call_command("seed")
+
+    users = get_user_model().objects.all()
+    assert users.exists()
+    assert not users.filter(email=None).exists()
+    assert not users.filter(email_verified=False).exists()
+
+
 def test_seed_attaches_marketings_images(db, media_root):
     call_command("seed")
 

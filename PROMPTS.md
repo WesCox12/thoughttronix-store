@@ -28,6 +28,93 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-05 — Account Security Center Phase 1: email on the account and the Security Center page
+
+### Prompts
+1. @prd/account-security.md @plans/account-security.md Do Phase 1.
+2. I accept the additional database constraint and admin filter. Update prd/account-security.md to clarify that usernames containing @ must be corrected using the previous application version or a migration-compatible database maintenance procedure before retrying the migration. Keep the existing Git branch. How can I manually verify this phase in the browser? Provide the exact commands and walkthrough for each Phase 1 acceptance criterion, including any effects of running the seed command on existing data. Do not commit anything or proceed to Phase 2.
+3. I completed the manual browser verification for Phase 1. All checks passed, including existing customer login, Security Center access protection, required email validation, rejection of usernames containing @, duplicate unverified email registration, verified email display, case-insensitive verified email uniqueness in both admin and signup, legacy accounts without email addresses, and successful checkout without an email address. We relied on the passing automated seed tests rather than running the destructive seed command. No implementation fixes were necessary. Review git status and recommend how to remove our manual test data and handle the tracked db.sqlite3 without losing preexisting data or committing test accounts and orders. Do not modify anything or commit yet.
+4. Proceed with restoring db.sqlite3 from the committed snapshot and re-running the migration. Verify that the resulting database contains only the expected migration changes and that all preexisting data is preserved. Investigate whether the development server is using a different database, since the observed browser behavior does not match your database comparison. Do not commit anything yet.
+5. I repeated checkout as the existing customer and successfully received an order number and order confirmation page. Verify that the new order exists in db.sqlite3 and that the cart was emptied. Then restore the committed database snapshot, re-run the migration, and confirm that all preexisting data is preserved and no manual test data remains. We will include the clean migrated database in the Phase 1 commit. Do not commit yet.
+6. Append a session log to PROMPTS.md at the repo root, under today's date, newest entry at the top. Record every prompt I gave you this session, in order, including any corrections. End the entry with a short summary of the outcome, any deviations, follow-up questions, and anything that went sideways. Include the successful manual browser verification, order 157 confirmation, and database cleanup. Redact any test passwords from the log. Then run git add -A, git commit -m "Complete Account Security Center Phase 1", and git push. Confirm the working tree is clean and the push succeeded.
+
+### Summary
+- **Outcome:** Phase 1 of `plans/account-security.md` is built and
+  committed on `feature/product-images`.
+  - **Model:** `accounts.User` gains `email_verified`, `pending_email`
+    and `email_claim_cleared`. `email` can be empty, and blanks are saved
+    as `NULL`.
+    - A conditional unique constraint on the lowercased email applies
+      only to verified addresses.
+    - A `UsernameValidator` (`accounts/validators.py`) rejects `@`.
+    - `User.objects.with_verified_email()` finds the account that has
+      verified an address.
+  - **Migration `0003_email_verification_fields`:** it stops first,
+    changing nothing, and names every username containing `@`. Otherwise
+    it adds the fields, turns blank emails into `NULL`, leaves every
+    email unverified and allows duplicate unverified emails.
+  - **Signup:** requires an email and refuses one already verified on
+    another account. An address claimed only by unverified accounts is
+    accepted.
+  - **Admin:** an "Email verification" fieldset, and a clash with
+    another account's verified address shows as a form error.
+  - **Security Center:** `/accounts/security/` (`accounts:security`)
+    shows email status only: three states, text reminders, and no
+    buttons or forms. It is linked in the navbar beside Addresses.
+  - **Seed:** creates every account with a verified email.
+  - **Tests:** new tests are in `accounts/test_security.py`, including
+    two that run the migration itself, plus a seed test. The suite has
+    286 tests, all passing, and Ruff is clean.
+  - **Manual browser verification:** the user walked through every
+    Phase 1 acceptance criterion and all passed. They relied on the
+    passing automated seed tests instead of running the destructive
+    `seed` command.
+  - **Order 157:** a repeated checkout as `customer` produced order 157
+    (PLACED, total 616, 3 lines matching the old cart), and Claude
+    confirmed the cart was emptied.
+  - **Database cleanup:** each round of manual testing was copied to
+    the scratchpad first. `db.sqlite3` was then restored with
+    `git restore` (byte-identical to the committed snapshot) and
+    re-migrated.
+    - A table-by-table comparison found only the 3 new columns, the
+      `0003` row in `django_migrations` and that table's counter.
+    - All 12 accounts are unchanged in every original field.
+    - Every other table has the same row count.
+    - Order 157, the test account `tester`, the admin log entry and
+      the test sessions are gone. SQLite's integrity check passes.
+    - The clean migrated database is committed with the code. Test
+      passwords are redacted from this entry.
+- **Deviations:**
+  - Claude added two things the plan didn't ask for, and the user
+    accepted both:
+    - a `verified_email_present` check constraint (no verified flag
+      without an email);
+    - an "email verified" admin list filter.
+  - **PRD conflict:** the PRD said staff fix `@` usernames in the
+    Django admin. Claude pointed out that the new version's admin can't
+    load user pages before the migration has run. The user had the PRD
+    revised to say the previous application version or a
+    migration-compatible database maintenance procedure.
+  - **Committing:** the user kept the existing branch, chose to commit
+    the clean migrated database rather than leave `db.sqlite3` out,
+    and asked for the manual walkthrough and the cleanup strategy as
+    follow-ups.
+- **Sideways:**
+  - **Checkout not in the database:** the user's first report included
+    a successful checkout, but the database had no new order and an
+    unchanged cart.
+    - Claude checked whether the dev server used another database. It
+      didn't: same project, a fixed `BASE_DIR / "db.sqlite3"` path, no
+      `.env`, no worktrees, and test sign-in and admin-edit times
+      matched the file.
+    - So that first checkout never completed in this database. The user
+      repeated it, which produced order 157.
+  - **Admin trims join dates:** saving a user in the admin cut the
+    fractions of a second off `date_joined`. That is one reason the
+    cleanup restored the snapshot instead of undoing test rows by hand.
+  - **Minor:** `ruff format` reformatted the new test file once. The
+    tests passed on the first run.
+
 ## 2026-12-05 — Three targeted corrections to the Account Security plan
 
 ### Prompts

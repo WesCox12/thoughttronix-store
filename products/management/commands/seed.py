@@ -591,9 +591,11 @@ class Command(BaseCommand):
     def _create_users(self):
         User = get_user_model()
         for username, password, email, first, last, staff, superuser, job in DEMO_USERS:
+            # Verified, so password reset and email sign-in work at once.
             user = User(
                 username=username,
                 email=email,
+                email_verified=True,
                 first_name=first,
                 last_name=last,
                 is_staff=staff,
@@ -607,6 +609,7 @@ class Command(BaseCommand):
             user = User(
                 username=username,
                 email=f"{username}@example.com",
+                email_verified=True,
                 first_name=first,
                 last_name=last,
             )

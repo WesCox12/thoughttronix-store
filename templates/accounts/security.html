@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Security Center — The ThoughtTronix Store{% endblock %}
+
+{% block content %}
+  <h1 class="text-3xl font-bold">Security Center</h1>
+  <p class="mt-2 opacity-70">Keep an eye on your account. We certainly do.</p>
+
+  <section class="card mt-6 bg-base-100 shadow-md" aria-labelledby="email-heading">
+    <div class="card-body">
+      <h2 id="email-heading" class="card-title">Email address</h2>
+
+      {% if user.email %}
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono">{{ user.email }}</span>
+          {% if user.email_verified %}
+            <span class="badge badge-success">Verified</span>
+          {% else %}
+            <span class="badge badge-warning">Unverified</span>
+          {% endif %}
+        </div>
+
+        {% if user.email_verified %}
+          <p class="opacity-70">This address is confirmed as yours.</p>
+        {% else %}
+          <div class="alert alert-warning" role="status">
+            <span>
+              Please verify this address. Until it is verified, it can't be
+              used to sign in or to recover your account.
+            </span>
+          </div>
+        {% endif %}
+      {% else %}
+        <p class="opacity-70">No email address on file.</p>
+        <div class="alert alert-warning" role="status">
+          <span>
+            Please add an email address. Without one, your account can't be
+            recovered if you forget your password.
+          </span>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}

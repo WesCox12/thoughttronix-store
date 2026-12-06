@@ -5,7 +5,13 @@ from django.contrib.messages.views import SuccessMessageMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
-from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
 from .forms import AddressForm, SignInForm, SignupForm
 from .models import Address
@@ -27,6 +33,15 @@ class SignupView(SuccessMessageMixin, CreateView):
 class SignInView(LoginView):
     template_name = "accounts/login.html"
     authentication_form = SignInForm
+
+
+class SecurityCenterView(LoginRequiredMixin, TemplateView):
+    """The customer's Account Security Center (``prd/account-security.md``).
+
+    Phase 1 shows the email status only; the page reads ``request.user``.
+    """
+
+    template_name = "accounts/security.html"
 
 
 class SignOutView(LogoutView):

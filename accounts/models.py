@@ -3,8 +3,12 @@ from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.core.validators import RegexValidator
 from django.db import models, transaction
+from django.db.models.functions import Lower
+
+from .validators import UsernameValidator
 
 # US-only addressing, shared by the address book and checkout.
 US_STATES = [
@@ -66,15 +70,80 @@ zip_validator = RegexValidator(
 )
 
 
+class UserManager(DjangoUserManager):
+    def with_verified_email(self, email: str) -> models.QuerySet["User"]:
+        """Accounts that have verified ``email``, matched case-insensitively.
+
+        At most one row, by the ``unique_verified_email`` constraint.
+        """
+        return self.filter(email__iexact=email, email_verified=True)
+
+
 class User(AbstractUser):
     """The store's user model.
 
     Roles use Django's own vocabulary and nothing else: customers are
     plain users, employees are ``is_staff``, the admin is ``is_superuser``.
+
+    Email (``prd/account-security.md``): ``email`` is optional at the
+    database level and stored as ``NULL`` when blank, so empty addresses
+    never collide. Only *verified* addresses are unique — any number of
+    unverified accounts may claim one address, and the first to verify
+    it owns it.
     """
 
+    username = models.CharField(
+        "username",
+        max_length=150,
+        unique=True,
+        help_text="Required. 150 characters or fewer. Letters, digits and ./+/-/_ only.",
+        validators=[UsernameValidator()],
+        error_messages={"unique": "A user with that username already exists."},
+    )
+    email = models.EmailField("email address", null=True, blank=True)  # noqa: DJ001
+    email_verified = models.BooleanField(
+        default=False,
+        help_text="The customer has proved they own this address.",
+    )
+    pending_email = models.EmailField(  # noqa: DJ001
+        null=True,
+        blank=True,
+        help_text="A requested new address, waiting for verification. "
+        "The current email keeps working until it is verified.",
+    )
+    email_claim_cleared = models.BooleanField(
+        default=False,
+        help_text="Another account verified this customer's claimed address; "
+        "the Security Center asks them to add a different one.",
+    )
     # Nullable per the PRD: an absent job title is unknown, not empty.
     job_title = models.CharField(max_length=150, null=True, blank=True)  # noqa: DJ001
+
+    objects = UserManager()
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=models.Q(email_verified=True),
+                name="unique_verified_email",
+                violation_error_message=(
+                    "This email address is already verified on another account."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=models.Q(email_verified=False)
+                | models.Q(email__isnull=False),
+                name="verified_email_present",
+                violation_error_message="An account with no email cannot be verified.",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Blank addresses are stored as NULL, never "", so they never collide.
+        self.email = self.email or None
+        self.pending_email = self.pending_email or None
+        super().save(*args, **kwargs)
 
 
 class AddressManager(models.Manager):

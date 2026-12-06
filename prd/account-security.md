@@ -84,7 +84,7 @@ Existing accounts migrate without data loss: their emails are kept but marked un
 **Employee (staff)**
 
 37. As an employee, I can fix a customer's email or mark it verified in the Django admin, so that I can help a customer who cannot recover their account on their own.
-38. As an employee running the migration, if any existing username contains `@`, the migration stops and names the affected accounts, so that I can resolve them by hand before retrying.
+38. As an employee running the migration, if any existing username contains `@`, the migration stops and names the affected accounts, so that I can correct them by hand — using the previous application version or a migration-compatible database maintenance procedure — before retrying.
 
 **Developer**
 
@@ -106,7 +106,7 @@ Existing accounts migrate without data loss: their emails are kept but marked un
 - Blank emails are converted to `NULL`; `NULL` emails stay `NULL`. No placeholder or invented data is written.
 - Every existing email is marked unverified — no prior ownership confirmation exists in the system.
 - Because only verified emails must be unique, duplicate unverified emails among existing accounts do **not** stop the migration; they become competing unverified claims.
-- If any existing username contains `@`, the migration stops without changing data and lists the affected usernames for manual resolution in the Django admin.
+- If any existing username contains `@`, the migration stops without changing data and lists the affected usernames. They must be corrected before retrying, using either the previous application version (whose admin still matches the unmigrated database) or a migration-compatible database maintenance procedure — one that works against the unmigrated schema, such as a direct update of the username column. The Django admin of the new version cannot be used: its `User` model expects columns the unmigrated database does not have yet, so its user pages fail until the migration has run.
 - Consequence, accepted: an existing customer who has forgotten their password cannot reset it until they have verified an email, and needs staff help in the meantime.
 
 **Seed command**
@@ -209,7 +209,7 @@ Existing accounts migrate without data loss: their emails are kept but marked un
 ## Further Notes
 
 - **Revised uniqueness requirement.** The interview first settled on "every email unique." Adding verification introduced a squatting problem: an unverified claim could block the real owner, who could not reset the squatter's account either. The requirement was explicitly revised so that only verified emails are unique and the first verified claim wins.
-- **Migration behavior, recorded together:** blank → `NULL`; every existing email unverified; duplicate unverified emails allowed; usernames containing `@` stop the migration with a list of affected accounts; no customer data is deleted, overwritten with placeholders, or invented.
+- **Migration behavior, recorded together:** blank → `NULL`; every existing email unverified; duplicate unverified emails allowed; usernames containing `@` stop the migration with a list of affected accounts, to be corrected with the previous application version or a migration-compatible maintenance procedure before retrying; no customer data is deleted, overwritten with placeholders, or invented.
 - **Enumeration resistance is a cross-cutting rule:** sign-in errors, the reset request page, and rate-limited reset requests never reveal whether an account or address exists. Verification resend messages may be specific because the customer is signed in.
 - **Exception — email availability at signup.** The signup form tells a visitor when an address is already verified on another account (story 2). This deliberately reveals that a verified account exists for that address. It is accepted because the alternative — silently accepting the address — would leave the visitor with an account they cannot verify and no explanation. Only verified addresses are revealed; unverified claims never block signup and are never disclosed. The same disclosure occurs on the email-change form, which is only reachable by a signed-in customer who has re-entered their password.
 - **Known residual risk:** password guessing spread across many IP addresses is not fully stopped by per-IP limits. Password validators and change notifications are the mitigation; two-factor authentication is the real fix and is deferred.
