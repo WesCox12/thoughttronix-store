@@ -28,6 +28,113 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-05 — Three targeted corrections to the Account Security plan
+
+### Prompts
+1. Review plans/account-security.md against prd/account-security-center.md and make three targeted corrections. First, clarify how Phase 2 persists the email claim-cleared notice before SecurityEvent exists in Phase 4. Second, ensure password-change notifications are sent only to verified email addresses. Third, ensure Phase 9 accounts for session key rotation after password changes and removes other tracked sessions after password changes and resets. Preserve the existing ten-phase structure and acceptance criteria, adding or revising criteria only where necessary. Do not begin implementation.
+2. Remove-Item ..\account-security-draft.md
+3. Append a session log to PROMPTS.md at the repo root, under today's date, newest entry at the top. Record every prompt I gave you this session, in order, including any corrections. End the entry with a short summary: the outcome, any places where I deviated from a recommended answer or asked follow-up questions, and anything that went sideways.
+
+### Summary
+- **Outcome:** `plans/account-security.md` was revised in place. It still
+  has ten phases, and no existing acceptance criterion was removed. No
+  code was written.
+  - **Claim-cleared notice:** a new boolean, `User.email_claim_cleared`,
+    is added in the Phase 1 migration. Phase 2 sets it in the
+    confirmation transaction, and the Security Center reads it. It is
+    cleared when the account confirms an address, or in Phase 8 when it
+    submits a new one. This is a plan-level choice: the PRD's data model
+    does not list the field.
+  - **Verified-only notifications:** a new architectural rule. Phase 6
+    and Phase 7 criteria now send password-change and reset
+    notifications only to a verified address.
+  - **Phase 9 sessions:** the `UserSession` row is written after
+    `login()` rotates the key, and is updated to the new key after a
+    password change. Other tracked sessions are deleted after a change,
+    and all tracked sessions after a reset, with no extra event. Four
+    criteria were added.
+  - **Draft deleted:** `..\account-security-draft.md`, outside the repo,
+    was inspected (20 KB, last changed 2026-11-25) and then deleted at
+    the user's request.
+- **Deviations:** none. All three corrections were directed by the user,
+  not chosen from options. One question Claude raised is still open:
+  whether email-change notices to the old address should also require
+  that address to be verified. It was left unchanged because it was
+  outside the requested scope.
+- **Sideways:** nothing failed. The deleted draft was outside git, so it
+  cannot be restored from version control.
+
+## 2026-11-25 — Design interview and PRD for the Account Security Center
+
+### Prompts
+1. /grill-me I want to design an Account Security Center for ThoughtTronix. Customers need to be able to provide an email address when creating an account, change their password, and reset a forgotten password through email. I am also open to recommendations for additional useful account security features. Interview me to establish the requirements and design decisions. Do not create any files or begin implementation yet.
+2. I choose option A. Email addresses should be required and unique, with case-insensitive uniqueness. Existing accounts should be preserved during the migration, and any missing or duplicate email addresses should be handled without losing customer data.
+3. I agree with options A and D. If duplicate email addresses exist, the migration should stop and identify the affected accounts for manual resolution. Existing accounts without email addresses should retain a NULL value and receive a reminder in the Account Security Center to add an email. These customers should still be able to sign in and shop. Document both behaviors in the PRD.
+4. I choose option B. Customers should be able to sign in using either their username or email address. Email matching should be case-insensitive, and existing accounts without an email should still be able to sign in using their username. I also agree with including the customer's username in the password reset email. Ensure that ambiguous login identifiers cannot result in authentication against the wrong account.
+5. I choose option A. Usernames must not contain the @ character. If a login identifier contains @, authenticate using the email address; otherwise, authenticate using the username. If existing usernames contain @, stop the migration and identify the affected accounts for manual resolution. I also agree with the proposed safeguards for generic error messages, inactive accounts, and timing protection.
+6. I choose option B. Password reset links should expire after one hour, with PASSWORD_RESET_TIMEOUT configurable through .env and a default value of 3600 seconds. Invalid, expired, or previously used links should display a user-friendly message and provide an option to request a new reset link. I also approve using Django's built-in password reset views with custom DaisyUI templates and email text.
+7. I choose options B and C. After a password reset, redirect the customer to the sign-in page with a success message requiring them to authenticate using their new password. After a password change, keep the current browser session authenticated while invalidating all other existing sessions. Require the current password when changing passwords through the Account Security Center. Both success messages should inform the customer that other sessions have been invalidated.
+8. I choose option B. Customers must verify their email address before using email-based sign-in or password reset, but unverified customers should still be able to sign in with their username and shop normally. Existing customer emails should remain unverified unless ownership was previously confirmed. Development seed accounts may be marked verified for testing. When changing an email address, keep the existing verified address active until the new address is successfully verified. Require the customer's current password to initiate an email address change. Verification links should expire, be single-use, and include a way to request a new link.
+9. I choose option B and explicitly approve revising the uniqueness requirement from Question 1. Only verified email addresses should be subject to case-insensitive uniqueness. The first account to successfully verify an email establishes ownership. Other unverified claims to that address should be cleared, and affected customers should receive a notice in the Account Security Center. Email confirmation must be atomic to prevent simultaneous verification requests from assigning the same verified email to multiple accounts. Customers should never receive a server error because of a conflicting claim. Document the revised uniqueness requirement and migration behavior in the PRD.
+10. I choose option B. Email verification links should expire after 24 hours, with EMAIL_VERIFICATION_TIMEOUT configurable through .env and a default value of 86400 seconds. Expired, previously used, or invalid verification links should display a user-friendly message with an option to request a new link. I also approve the revised migration behavior for duplicate unverified email addresses and the proposed atomic confirmation process. Password reset links should retain their separate one-hour expiration period.
+11. I agree with including features 1–4 and deferring features 5 and 6. The Account Security Center should include security notification emails, rate limiting, the ability to sign out all other sessions, and a security activity log. Rate limiting should prevent brute-force attacks and email flooding without allowing attackers to indefinitely lock legitimate customers out of their accounts. Security activity logs must never contain passwords, authentication tokens, or other sensitive credentials. Two-factor authentication and customer-initiated account deletion should be documented under "Out of Scope / Future Work" in the PRD. Both should be treated as separate features with their own requirements and implementation plans.
+12. I believe we have established sufficient requirements and design decisions for the Account Security Center. Please conclude the design interview. Use standard Django conventions and reasonable defaults for any remaining minor decisions. Do not create the PRD, implementation plan, or modify any project files yet.
+13. Get-ChildItem .claude\skills
+14. /to-prd
+15. I have reviewed the PRD and approve the rate limits, Security Center URL, and 20-event activity history defaults. Correct the session invalidation mechanism so that other sessions can be invalidated without changing the password. Email change notifications sent to the old address should provide instructions for contacting staff if the change was unauthorized. Document signup email availability feedback as an exception to enumeration resistance. Update the PRD only. Do not expand the scope, create an implementation plan, or implement any features.
+16. Append a session log to PROMPTS.md at the repo root, under today's date, newest entry at the top. Record every prompt I gave you this session, in order, including any corrections. End the entry with a short summary: the outcome, any places where I deviated from a recommended answer or asked follow-up questions, and anything that went sideways.
+
+### Summary
+- **Outcome:** A ten-question design interview produced
+  `prd/account-security-center.md`, which was then revised once after
+  review. No code, migrations, or implementation plan were written.
+  - **In scope:** verified email, sign-in by username or verified email,
+    password reset and change, notification emails, rate limiting, "sign
+    out other sessions", and a security activity log.
+  - **Deferred:** two-factor authentication and account deletion, each to
+    get its own PRD.
+- **Deviations:**
+  - **Existing emails:** I recommended marking them verified during the
+    migration. You chose to keep them unverified unless ownership was
+    already confirmed, which in practice means all of them; only seed
+    accounts are verified. You accepted the consequence that customers
+    who forget their password need staff help until they verify.
+  - **Email uniqueness:** the Question 8 answer explicitly revised the
+    Question 1 decision. Only verified emails must be unique, and the
+    first account to verify an address owns it. As a result, duplicate
+    unverified emails no longer stop the migration.
+  - **Requirements you added beyond the recommendations:**
+    - Changing email requires the current password.
+    - Email confirmation is atomic and never produces a server error.
+    - Rate limiting must never lock a customer out indefinitely.
+    - The activity log must never hold credentials.
+  - **Question 11 (rate-limit storage and limits):** asked but never
+    answered, because you ended the interview there. The PRD used my
+    recommended defaults (counts from `SecurityEvent` rows, limits keyed
+    on account plus IP or IP alone), plus defaults for the
+    `/accounts/security/` URL and the 20-event history. You approved all
+    of them after review.
+  - **Side request:** listing `.claude\skills` showed a `handoff` folder
+    that didn't appear in the session's skill list.
+- **Sideways:**
+  - **"Sign out other sessions" was designed wrong.** The interview
+    summary and the first PRD said it would use Django's session auth
+    hash. That hash comes from the password hash, so it can't sign out
+    other sessions without a password change. You caught it in review.
+    The PRD now uses an explicit `UserSession` tracking model, which the
+    active-sessions list already needed. It notes that sessions started
+    before the feature ships can't be signed out this way.
+  - **The email-change notification pointed to password reset.** That
+    could send the reset link to an address an attacker already
+    controls. Your correction changed it to give staff-contact
+    instructions.
+  - **Signup contradicted the account-hiding rule.** Its "already
+    verified on another account" message revealed that an account
+    exists, which went against the PRD's own rule of never revealing
+    accounts, and the PRD didn't mention it. It's now documented as a
+    deliberate exception, and the PRD notes the same disclosure on the
+    email-change form.
+
 ## 2026-11-15 — Implement product images (Phases 1–5) and fix the 21 stale coupon-era tests
 
 ### Prompts
